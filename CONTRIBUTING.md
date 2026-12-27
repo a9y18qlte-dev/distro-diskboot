@@ -22,9 +22,8 @@ Thanks for taking the time to improve `distro-diskboot`.
 ```bash
 jj git clone https://github.com/a9y18qlte-dev/distro-diskboot.git
 cd distro-diskboot
-make check          # ShellCheck + the hermetic test suite
-bash tests/run.sh   # tests only
-make lint           # ShellCheck only
+shellcheck -x distro-diskboot.sh tests/run.sh
+bash tests/run.sh
 ```
 
 The test suite is hermetic: it builds fake ISOs (tars with archiso, casper and dracut
@@ -65,7 +64,7 @@ ESP and a subset of loaders.
 
 ## Adding a boot loader backend
 
-1. Create `lib/loaders/<name>.sh` with three functions:
+1. Add the backend functions inside `distro-diskboot.sh`:
 
    ```bash
    loader_<key>_add()      # write entries (called by `add`)
@@ -97,7 +96,7 @@ Use short imperative subjects, optionally with a scope:
 feat(limine): create limine.conf when it does not exist
 fix(grub): regenerate the configured grub.cfg
 docs: explain the 4 GiB FAT32 limit
-test: cover the EFI stub NVRAM labels
+test: cover the GRUB/Limine generated entries
 ```
 
 Keep unrelated changes out of the same commit. Mention behavior changes in
@@ -105,7 +104,7 @@ Keep unrelated changes out of the same commit. Mention behavior changes in
 
 ## Pull requests
 
-- Run `make check` and paste the result.
+- Run `shellcheck -x distro-diskboot.sh tests/run.sh` and `bash tests/run.sh`.
 - Describe what you tested (distro, firmware, loader, ISO version) and what you
   could not test.
 - Link the issue the pull request closes.

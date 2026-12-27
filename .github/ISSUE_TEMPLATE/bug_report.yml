@@ -44,11 +44,8 @@ body:
       label: Boot loader
       multiple: true
       options:
-        - systemd-boot
         - GRUB
         - Limine
-        - rEFInd
-        - EFI stub
         - Not sure
     validations:
       required: true

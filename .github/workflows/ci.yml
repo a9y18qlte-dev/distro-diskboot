@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   shellcheck:
     name: ShellCheck
@@ -24,60 +20,31 @@ jobs:
           curl -fsSL https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz |
             tar -xJ
           sudo install -m 755 shellcheck-v0.10.0/shellcheck /usr/local/bin/shellcheck
-          shellcheck --version
-      - name: Run ShellCheck
-        run: shellcheck -x bin/distro-diskboot lib/*.sh lib/loaders/*.sh tests/run.sh
+      - name: Lint single-file CLI and tests
+        run: shellcheck -x distro-diskboot.sh tests/run.sh
 
   test:
-    name: Tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
+    name: Hermetic tests
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install test dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bash libarchive-tools
-      - name: Run the hermetic test suite
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bash libarchive-tools
+      - name: Run tests
         run: bash tests/run.sh
 
   install:
-    name: Install layout
+    name: Single-file install
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install into a staging directory
-        run: make install PREFIX=/usr DESTDIR="$PWD/stage"
-      - name: Verify the installed tree
+      - name: Install to a temporary directory
+        run: ./distro-diskboot.sh install --user --dir "$PWD/stage"
+      - name: Verify one file and five symlinks
         run: |
-          test -x stage/usr/bin/distro-diskboot
-          test -f stage/usr/lib/distro-diskboot/common.sh
-          test -f stage/usr/lib/distro-diskboot/loaders/grub.sh
-          test -f stage/etc/distro-diskboot.conf.example
-          test -f stage/usr/share/bash-completion/completions/distro-diskboot
-          test -f stage/usr/share/zsh/site-functions/_distro-diskboot
-          test -f stage/usr/share/fish/vendor_completions.d/distro-diskboot.fish
-      - name: Run the installed binary
-        run: |
-          # <prefix>/bin/distro-diskboot must resolve <prefix>/lib/distro-diskboot.
-          stage/usr/bin/distro-diskboot version
-          stage/usr/bin/distro-diskboot --help >/dev/null
-          stage/usr/bin/distro-diskboot list --store /nonexistent >/dev/null
-          stage/usr/bin/distro-diskboot deps | grep -q 'Package manager'
-
-  deb:
-    name: Build apt package
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build .deb
-        run: make deb
-      - name: Verify .deb contents
-        run: |
-          dpkg-deb -I dist/distro-diskboot_*.deb
-          dpkg-deb -c dist/distro-diskboot_*.deb | grep -q 'usr/bin/distro-diskboot'
-          sudo apt install -y ./dist/distro-diskboot_*.deb
-          distro-diskboot version
+          test -x stage/distro-diskboot
+          for link in mint-diskboot ubuntu-diskboot fedora-diskboot cachyos-diskboot arch-diskboot; do
+            test -L "stage/$link"
+            test "$(readlink "stage/$link")" = distro-diskboot
+          done
+          stage/mint-diskboot version

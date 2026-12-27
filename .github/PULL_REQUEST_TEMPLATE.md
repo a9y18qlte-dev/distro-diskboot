@@ -22,7 +22,7 @@ Distro, kernel, firmware, boot loader, ISO version, real hardware or VM.
 If you could not test something, say so explicitly.
 -->
 
-- [ ] `make check` passes (ShellCheck + tests)
+- [ ] `shellcheck -x distro-diskboot.sh tests/run.sh` and `bash tests/run.sh` pass
 - [ ] Tested with `--dry-run`
 - [ ] Tested a real boot (describe the setup)
 - [ ] New or updated tests cover the change

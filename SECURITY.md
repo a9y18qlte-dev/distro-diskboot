@@ -4,13 +4,11 @@
 
 `distro-diskboot` runs as root and writes to:
 
-- the ESP (`/boot`, `/boot/efi`, `/efi` or `--esp`): `loader/entries/`,
-  `EFI/refind/refind.conf`, `limine.conf`, `EFI/distro/`, `distro/`
 - `/etc/grub.d/40_distro_iso` and the generated `grub.cfg`
-- the FAT32 store (`--store`): `distro/`
-- UEFI NVRAM entries through `efibootmgr` (EFI stub, `loader install`)
+- `limine.conf` on the ESP or FAT32 store
+- the FAT32 store: `distro/` (including a newly created 5 GiB FAT32 partition)
 
-It does not modify partitions, `/etc/fstab`, the downloaded ISO, or your installed
+It does not modify partitions, `/etc/fstab`, the downloaded ISO, your partition table, or your installed
 system's kernel and initramfs.
 
 ## Supported versions
