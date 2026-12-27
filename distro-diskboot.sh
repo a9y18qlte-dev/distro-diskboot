@@ -1514,7 +1514,8 @@ limine_conf_file() {
 
 _limine_entry() {
   local kernel=$1 label=$2 options=$3
-  local base="uuid(${STORE_UUID}):/distro/$TAG"
+  local base
+  base=$(limine_base)
   local member
 
   printf '/%s\n' "$(menu_title "$label")"
@@ -1576,8 +1577,32 @@ cmd_fix_limine() {
   detect_firmware
   detect_boot
   detect_esp
-  limine_enroll_config "${ESP:-/boot}/limine.conf"
-  success "Limine listo: ya no hará panic por checksum del config."
+  local conf
+  conf=$(limine_conf_file)
+  if [[ -f $conf ]] && grep -qE 'uuid\([0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}\):' "$conf"; then
+    run sed -i -E 's|uuid\([0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}\):|boot():|g' "$conf"
+    info "rutas uuid(FAT) convertidas a boot() en $conf"
+  fi
+  limine_enroll_config "$conf"
+  success "Limine listo: rutas y checksum corregidos."
+}
+limine_base() {
+  local source lbl
+  if [[ ${ESP:-} == "${STORE:-}" && -n ${ESP:-} ]]; then
+    printf 'boot():/distro/%s' "$TAG"
+    return 0
+  fi
+  if [[ ${STORE_UUID:-} =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]]; then
+    printf 'uuid(%s):/distro/%s' "$STORE_UUID" "$TAG"
+    return 0
+  fi
+  source=$(findmnt -no SOURCE --target "${STORE:-}" 2>/dev/null || true)
+  lbl=$(blkid -s LABEL -o value "$source" 2>/dev/null || true)
+  if [[ -n $lbl ]]; then
+    printf 'fslabel(%s):/distro/%s' "$lbl" "$TAG"
+  else
+    printf 'boot():/distro/%s' "$TAG"
+  fi
 }
 loader_limine_remove() {
   local conf

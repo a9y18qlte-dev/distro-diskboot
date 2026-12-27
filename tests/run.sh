@@ -189,6 +189,14 @@ GRUB_CUSTOM_FILE="$TMP/grub.d/40_distro_iso"
 loader_grub_add
 # shellcheck disable=SC2016
 assert_contains "GRUB loopback" 'loopback loop $isofile' "$GRUB_CUSTOM_FILE"
+printf 'path: uuid(F6E9-D555):/distro/test-iso/vmlinuz\n' >"$ESP/limine.conf"
+DRY_RUN=0; ESP="$TMP/esp"
+path_is_mountpoint() { true; }
+is_vfat() { true; }
+require_root() { :; }
+cmd_fix_limine >/dev/null 2>&1
+assert_contains "fix-limine converts short FAT uuid() to boot()" \
+  "path: boot():/distro/test-iso/vmlinuz" "$ESP/limine.conf"
 assert_contains "GRUB installer entry" 'menuentry "Instalar Linux Mint xfce 22.3 (mint-xfce, xfce)" --class linuxmint --class linux' "$GRUB_CUSTOM_FILE"
 assert_contains "GRUB kernel" "linux (loop)/casper/vmlinuz $CMDLINE --" "$GRUB_CUSTOM_FILE"
 loader_grub_add
@@ -198,7 +206,7 @@ assert_not_contains "GRUB removes block" "BEGIN distro-diskboot: mint-xfce" "$GR
 
 loader_limine_add
 assert_file "Limine writes limine.conf" "$ESP/limine.conf"
-assert_contains "Limine uuid() path" "path: uuid(AAAA-BBBB):/distro/mint-xfce/vmlinuz" "$ESP/limine.conf"
+assert_contains "Limine boot() path" "path: boot():/distro/mint-xfce/vmlinuz" "$ESP/limine.conf"
 assert_contains "Limine installer entry" "/Instalar Linux Mint xfce 22.3 (mint-xfce, xfce)" "$ESP/limine.conf"
 assert_file "Limine stages kernel" "$STORE/distro/mint-xfce/vmlinuz"
 loader_limine_remove
