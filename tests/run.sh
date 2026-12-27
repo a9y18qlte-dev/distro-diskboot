@@ -224,8 +224,10 @@ assert_eq "symlinks point to the same file" "distro-diskboot" "$(readlink "$TMP/
 DISTRO=linuxmint; DISTRO_AUTO=0; DISTRO_TITLE="Linux Mint"; DISTRO_CLASS=linuxmint
 DISTRO_EDITION=xfce; EDITION=xfce; RELEASE=22.3; DOWNLOAD=0
 ISO_SOURCE="$TMP/fake-casper.iso"; STORE="$TMP/store"; TAG="dry-tag"
+ESP=""; is_vfat() { false; }
+auto_fat_store() { STORE="$TMP/store"; STORE_UUID="AAAA-BBBB"; STORE_AVAIL=10000000000; }
 DRY_RUN=1; ASSUME_YES=1; GRUB_REGENERATE=0
-if cmd_add >"$TMP/cmd_add.out" 2>&1; then
+if ( cmd_add ) >"$TMP/cmd_add.out" 2>&1; then
   ok "cmd_add --dry-run completes"
 else
   not_ok "cmd_add --dry-run completes"
