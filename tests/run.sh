@@ -66,6 +66,12 @@ printf 'KERNEL-FEDORA' >"$TMP/dracut/boot/x86_64/loader/linux"
 printf 'INITRD-FEDORA' >"$TMP/dracut/boot/x86_64/loader/initrd"
 ( cd "$TMP/dracut" && bsdtar -cf "$TMP/fake-dracut.iso" boot )
 
+# --- system detection functions must exist in the single file -------------
+detect_firmware
+assert_eq "detect_firmware sets UEFI" "0 or 1" "$([[ $UEFI == 0 || $UEFI == 1 ]] && echo '0 or 1')"
+detect_loaders
+ok "detect_loaders runs"
+
 # --- host package manager ---------------------------------------------------
 HOST_PM=apt
 assert_eq "apt hint maps bsdtar to libarchive-tools" \
@@ -213,6 +219,22 @@ for link in "${LAUNCHER_NAMES[@]}"; do
   assert_file "install creates symlink $link" "$TMP/installed/$link"
 done
 assert_eq "symlinks point to the same file" "distro-diskboot" "$(readlink "$TMP/installed/mint-diskboot")"
+
+# --- full cmd_add dry-run (catches missing helper functions) --------------
+DISTRO=linuxmint; DISTRO_AUTO=0; DISTRO_TITLE="Linux Mint"; DISTRO_CLASS=linuxmint
+DISTRO_EDITION=xfce; EDITION=xfce; RELEASE=22.3; DOWNLOAD=0
+ISO_SOURCE="$TMP/fake-casper.iso"; STORE="$TMP/store"; TAG="dry-tag"
+DRY_RUN=1; ASSUME_YES=1; GRUB_REGENERATE=0
+if cmd_add >"$TMP/cmd_add.out" 2>&1; then
+  ok "cmd_add --dry-run completes"
+else
+  not_ok "cmd_add --dry-run completes"
+  tail -5 "$TMP/cmd_add.out" >&2
+fi
+assert_string_contains "cmd_add dry-run prints the installer entry" \
+  "Instalar Linux Mint xfce 22.3 (dry-tag" "$(cat "$TMP/cmd_add.out")"
+assert_no_file "cmd_add dry-run writes no staged kernel" "$STORE/distro/dry-tag/vmlinuz"
+DRY_RUN=0
 
 # --- CLI smoke -------------------------------------------------------------
 if "$ROOT_DIR/distro-diskboot.sh" version 2>/dev/null | grep -q '^distro-diskboot 0\.2\.0$'; then
