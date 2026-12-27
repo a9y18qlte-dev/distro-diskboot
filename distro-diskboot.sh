@@ -1394,7 +1394,7 @@ auto_fat_store() {
     dev=${line%% *}; local mnt=${line#* }
     local avail
     avail=$(df -B1 --output=avail "$mnt" 2>/dev/null | tail -n1 | tr -d '[:space:]')
-    if [[ ${avail:-0} -ge 4294967296 ]]; then
+    if [[ ${avail:-0} -ge 3435973836 ]]; then # >= 3.2 GiB (Mint 27 ISO is ~3.1 GiB)
       STORE=$mnt
       STORE_UUID=$(findmnt -no UUID --target "$mnt")
       STORE_AVAIL=$avail
