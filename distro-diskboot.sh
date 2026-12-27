@@ -1707,6 +1707,7 @@ Opciones:
   --store PATH        reutilizar una partición FAT32 montada (por defecto se crea sola)
   --user              con install: instalar en ~/.local/bin sin sudo
   --dir PATH          con install: directorio destino
+  --delete-iso        con remove: borrar también el ISO
   --dry-run           mostrar el plan sin cambiar nada
   -y, --yes           no pedir confirmación
   -h, --help          esta ayuda
@@ -1743,6 +1744,7 @@ parse_args() {
       --user) INSTALL_USER=1; shift ;;
       --dir) INSTALL_DIR=${2:?--dir requires a value}; shift 2 ;;
       --dir=*) INSTALL_DIR=${1#*=}; shift ;;
+      --delete-iso) DELETE_ISO=1; shift ;;
       --dry-run) DRY_RUN=1; shift ;;
       -y | --yes) ASSUME_YES=1; shift ;;
       -h | --help) COMMAND=help; shift ;;
