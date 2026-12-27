@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ShellCheck 0.10.0
+        run: |
+          curl -fsSL https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz |
+            tar -xJ
+          sudo install -m 755 shellcheck-v0.10.0/shellcheck /usr/local/bin/shellcheck
+          shellcheck --version
+      - name: Run ShellCheck
+        run: shellcheck -x bin/distro-diskboot lib/*.sh lib/loaders/*.sh tests/run.sh
+
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bash libarchive-tools
+      - name: Run the hermetic test suite
+        run: bash tests/run.sh
+
+  install:
+    name: Install layout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install into a staging directory
+        run: make install PREFIX=/usr DESTDIR="$PWD/stage"
+      - name: Verify the installed tree
+        run: |
+          test -x stage/usr/bin/distro-diskboot
+          test -f stage/usr/lib/distro-diskboot/common.sh
+          test -f stage/usr/lib/distro-diskboot/loaders/grub.sh
+          test -f stage/etc/distro-diskboot.conf.example
+          test -f stage/usr/share/bash-completion/completions/distro-diskboot
+          test -f stage/usr/share/zsh/site-functions/_distro-diskboot
+          test -f stage/usr/share/fish/vendor_completions.d/distro-diskboot.fish
+      - name: Run the installed binary
+        run: |
+          # <prefix>/bin/distro-diskboot must resolve <prefix>/lib/distro-diskboot.
+          stage/usr/bin/distro-diskboot version
+          stage/usr/bin/distro-diskboot --help >/dev/null
+          stage/usr/bin/distro-diskboot list --store /nonexistent >/dev/null
+          stage/usr/bin/distro-diskboot deps | grep -q 'Package manager'
+
+  deb:
+    name: Build apt package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build .deb
+        run: make deb
+      - name: Verify .deb contents
+        run: |
+          dpkg-deb -I dist/distro-diskboot_*.deb
+          dpkg-deb -c dist/distro-diskboot_*.deb | grep -q 'usr/bin/distro-diskboot'
+          sudo apt install -y ./dist/distro-diskboot_*.deb
+          distro-diskboot version

@@ -1,0 +1,15 @@
+Package: distro-diskboot
+Version: 0.1.0
+Section: utils
+Priority: optional
+Architecture: all
+Depends: bash (>= 5.1), coreutils, util-linux, curl, libarchive-tools
+Maintainer: a9y18qlte-dev <luisalfonsofonseca14@hotmail.com>
+Description: Boot a Linux distro live ISO from an internal disk without USB
+ Downloads or copies a live ISO of CachyOS, Arch Linux, Linux Mint,
+ Ubuntu (and flavors) or Fedora (Workstation, Server, Spins) to a FAT32
+ partition, verifies its published SHA256 and writes entries for
+ systemd-boot, GRUB, Limine, rEFInd or the EFI stub.
+ .
+ Also provides `deps` and `install-deps` commands that adapt to apt,
+ pacman, dnf, zypper, apk, emerge and xbps.
