@@ -13,7 +13,14 @@ TMP=$(mktemp -d)
 trap 'rm -rf "${TMP:?}"' EXIT
 FAKEBIN="$TMP/bin"
 mkdir -p "$FAKEBIN" "$TMP/web"
-for cmd in grub-mkconfig grub-install limine; do
+cat >"$FAKEBIN/limine" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${LIMINE_LOG:?}"
+exit 0
+EOF
+chmod +x "$FAKEBIN/limine"
+export LIMINE_LOG="$TMP/limine.log"
+for cmd in grub-mkconfig grub-install; do
   printf '#!/usr/bin/env bash\nexit 0\n' >"$FAKEBIN/$cmd"
   chmod +x "$FAKEBIN/$cmd"
 done
@@ -199,6 +206,14 @@ assert_not_contains "Limine removes block" "BEGIN distro-diskboot: mint-xfce" "$
 
 auto_detect_loaders
 assert_eq "auto-detect only grub and limine" "grub limine" "${LOADERS[*]}"
+
+mkdir -p "$ESP/EFI/limine"
+: >"$TMP/limine.conf"
+printf 'EFI-BINARY' >"$ESP/EFI/limine/limine_x64.efi"
+: >"$LIMINE_LOG"
+limine_enroll_config "$TMP/limine.conf"
+assert_contains "limine_enroll_config resets the config checksum" \
+  "enroll-config $ESP/EFI/limine/limine_x64.efi --reset" "$LIMINE_LOG"
 
 # --- single wizard ---------------------------------------------------------
 DISTRO=auto; DISTRO_AUTO=1; DISTRO_TITLE="Linux"; RELEASE=latest; EDITION=""

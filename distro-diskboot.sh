@@ -1544,12 +1544,46 @@ loader_limine_add() {
     content+=$(_limine_entry "${ISO_KERNELS[0]}" "compatibility mode" "$CMDLINE_LEGACY")$'\n'
   fi
   write_block "$conf" "$TAG" "$content"
+  if ((!DRY_RUN)); then limine_enroll_config "$conf"; fi
 }
 
+limine_enroll_config() {
+  local conf=${1:-} efi="" cand
+  for cand in \
+    "${ESP:-/boot}/EFI/limine/limine_x64.efi" \
+    "${ESP:-/boot}/EFI/limine/BOOTX64.EFI" \
+    "${ESP:-/boot}/EFI/BOOT/BOOTX64.EFI" \
+    "$ESP/efi/limine/limine_x64.efi"; do
+    [[ -f $cand ]] && { efi=$cand; break; }
+  done
+  if [[ -z $efi ]]; then
+    warn "no Limine EFI executable found; cannot reset config checksum"
+    return 0
+  fi
+  if command -v limine >/dev/null 2>&1; then
+    run limine enroll-config "$efi" --reset ||
+      warn "limine enroll-config --reset failed; run it manually on $efi"
+    if ((!DRY_RUN)); then
+      info "Limine config checksum reset in $efi (needed after editing limine.conf)"
+    fi
+  else
+    warn "limine command not found; run: limine enroll-config $efi --reset"
+  fi
+}
+
+cmd_fix_limine() {
+  if ((!DRY_RUN)); then require_root; fi
+  detect_firmware
+  detect_boot
+  detect_esp
+  limine_enroll_config "${ESP:-/boot}/limine.conf"
+  success "Limine listo: ya no hará panic por checksum del config."
+}
 loader_limine_remove() {
   local conf
   conf=$(limine_conf_file)
   remove_block "$conf" "$TAG"
+  if ((!DRY_RUN)); then limine_enroll_config "$conf"; fi
 }
 
 loader_limine_install() {
@@ -1938,6 +1972,7 @@ Uso:
   $PROJECT_NAME deps           muestra dependencias del sistema anfitrión
   $PROJECT_NAME install-deps   instala dependencias con apt/pacman/dnf/...
   $PROJECT_NAME remove         quita la opción de arranque y el ISO
+  $PROJECT_NAME fix-limine     resetea el checksum del config de Limine
   $PROJECT_NAME help | version
 
 Opciones:
@@ -1969,7 +2004,7 @@ EOF
 parse_args() {
   while (($#)); do
     case $1 in
-      install | deps | install-deps | remove | help | version)
+      install | deps | install-deps | remove | fix-limine | help | version)
         COMMAND=$1; shift
         ;;
       --distro) DISTRO=${2:?--distro requires a value}; DISTRO_AUTO=0; shift 2 ;;
@@ -2071,6 +2106,7 @@ main() {
     deps) cmd_deps; return 0 ;;
     install-deps) cmd_install_deps; return 0 ;;
     remove) DELETE_ISO=0; cmd_remove; return 0 ;;
+    fix-limine) cmd_fix_limine; return 0 ;;
   esac
 
   if [[ -z ${EDITION:-} && -z ${ISO_SOURCE:-} && -z ${STORE:-} ]] && ((DOWNLOAD == 0)); then
